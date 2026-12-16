@@ -1,0 +1,48 @@
+
+name: Build GhostClient
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip GhostClient
+        run: |
+          unzip -o GhostClient-macOS-starter.zip -d .
+
+      - name: Setup Swift
+        uses: swift-actions/setup-swift@v2
+
+      - name: Find and build GhostClient
+        run: |
+          PACKAGE_FILE=$(find . -name Package.swift -not -path './.git/*' -print -quit)
+
+          if [ -z "$PACKAGE_FILE" ]; then
+            echo "ERROR: Package.swift niet gevonden!"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          PACKAGE_DIR=$(dirname "$PACKAGE_FILE")
+          echo "Package gevonden in: $PACKAGE_DIR"
+
+          cd "$PACKAGE_DIR"
+          swift build -c release --arch x86_64
+
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp -R .build/release/. "$GITHUB_WORKSPACE/dist/"
+
+      - name: Upload GhostClient
+        uses: actions/upload-artifact@v4
+        with:
+          name: GhostClient-macOS-Intel
+          path: dist/
