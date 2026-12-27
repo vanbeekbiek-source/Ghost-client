@@ -1,3 +1,4 @@
+
 name: Build GhostClient
 
 on:
@@ -17,7 +18,9 @@ jobs:
       - name: Show Swift version
         run: swift --version
 
-      - name: Find and build GhostClient
+      - name: Find package
+        id: package
+        shell: bash
         run: |
           PACKAGE_FILE=$(find . -name Package.swift -not -path './.git/*' -print -quit)
 
@@ -27,13 +30,27 @@ jobs:
           fi
 
           PACKAGE_DIR=$(dirname "$PACKAGE_FILE")
-          cd "$PACKAGE_DIR"
+          echo "dir=$PACKAGE_DIR" >> "$GITHUB_OUTPUT"
+          echo "Package gevonden: $PACKAGE_DIR"
+
+      - name: Build GhostClient
+        shell: bash
+        run: |
+          cd "${{ steps.package.outputs.dir }}"
 
           swift build -c release --arch x86_64
 
-      - name: Upload build
+          BIN_PATH=$(swift build -c release --arch x86_64 --show-bin-path)
+
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$BIN_PATH/GhostClient" "$GITHUB_WORKSPACE/dist/GhostClient"
+
+          echo "Build succesvol!"
+          ls -lh "$GITHUB_WORKSPACE/dist/GhostClient"
+
+      - name: Upload GhostClient
         uses: actions/upload-artifact@v4
         with:
-          name: GhostClient-build
-          path: "**/.build/release/GhostClient"
+          name: GhostClient-macOS-Intel
+          path: dist/GhostClient
           if-no-files-found: error
